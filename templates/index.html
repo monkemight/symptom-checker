@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedScan AI — Symptom Checker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #030712;
+            --surface: #0d1117;
+            --surface2: #161b22;
+            --border: rgba(255,255,255,0.07);
+            --accent: #00d4aa;
+            --accent2: #0090ff;
+            --accent3: #ff6b6b;
+            --text: #e6edf3;
+            --muted: #7d8590;
+            --card: rgba(13, 17, 23, 0.8);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(0,212,170,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,212,170,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-glow {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            filter: blur(120px);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-glow-1 {
+            background: radial-gradient(circle, rgba(0,212,170,0.08) 0%, transparent 70%);
+            top: -200px;
+            right: -100px;
+            animation: float1 8s ease-in-out infinite;
+        }
+
+        .bg-glow-2 {
+            background: radial-gradient(circle, rgba(0,144,255,0.06) 0%, transparent 70%);
+            bottom: -200px;
+            left: -100px;
+            animation: float2 10s ease-in-out infinite;
+        }
+
+        @keyframes float1 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-30px,30px)} }
+        @keyframes float2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(30px,-30px)} }
+
+        /* Layout */
+        .wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 24px 80px;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 56px;
+            animation: fadeUp 0.6s ease both;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(0,212,170,0.1);
+            border: 1px solid rgba(0,212,170,0.2);
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            padding: 6px 14px;
+            border-radius: 100px;
+            margin-bottom: 20px;
+        }
+
+        .badge::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%,100% { opacity:1; transform:scale(1); }
+            50% { opacity:0.4; transform:scale(0.8); }
+        }
+
+        h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(36px, 6vw, 64px);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            margin-bottom: 16px;
+        }
+
+        h1 span {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 16px;
+            font-weight: 300;
+            max-width: 480px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* Stats row */
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-top: 32px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-num {
+            font-family: 'Syne', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--muted);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-top: 2px;
+        }
+
+        /* Main card */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 32px;
+            backdrop-filter: blur(20px);
+            animation: fadeUp 0.6s ease 0.1s both;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .selected-badge {
+            background: rgba(0,212,170,0.1);
+            border: 1px solid rgba(0,212,170,0.2);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 500;
+            padding: 4px 12px;
+            border-radius: 100px;
+            transition: all 0.3s;
+        }
+
+        /* Search */
+        .search-wrap {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            font-size: 16px;
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px 14px 44px;
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .search-input::placeholder { color: var(--muted); }
+        .search-input:focus {
+            border-color: rgba(0,212,170,0.4);
+            background: rgba(0,212,170,0.04);
+            box-shadow: 0 0 0 3px rgba(0,212,170,0.08);
+        }
+
+        /* Symptoms grid */
+        .symptoms-scroll {
+            max-height: 280px;
+            overflow-y: auto;
+            margin-bottom: 8px;
+            padding-right: 4px;
+        }
+
+        .symptoms-scroll::-webkit-scrollbar { width: 4px; }
+        .symptoms-scroll::-webkit-scrollbar-track { background: transparent; }
+        .symptoms-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        .symptoms-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .symptom-item input { display: none; }
+
+        .symptom-item label {
+            display: block;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 7px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 400;
+            transition: all 0.18s;
+            user-select: none;
+            white-space: nowrap;
+        }
+
+        .symptom-item label:hover {
+            background: rgba(255,255,255,0.07);
+            color: var(--text);
+            border-color: rgba(255,255,255,0.15);
+            transform: translateY(-1px);
+        }
+
+        .symptom-item input:checked + label {
+            background: rgba(0,212,170,0.12);
+            border-color: rgba(0,212,170,0.4);
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        /* Button */
+        .btn-wrap {
+            margin-top: 24px;
+        }
+
+        .predict-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+            border: none;
+            border-radius: 12px;
+            color: #000;
+            font-family: 'Syne', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .predict-btn::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .predict-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,212,170,0.3); }
+        .predict-btn:hover::after { opacity: 1; }
+        .predict-btn:active { transform: translateY(0); }
+        .predict-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* Results */
+        .results-section {
+            margin-top: 24px;
+            display: none;
+            animation: fadeUp 0.4s ease both;
+        }
+
+        .results-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .results-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .divider {
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .results-grid {
+            display: grid;
+            gap: 10px;
+        }
+
+        .result-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: 16px;
+            transition: all 0.2s;
+            animation: fadeUp 0.4s ease both;
+        }
+
+        .result-card:nth-child(1) { animation-delay: 0.05s; border-color: rgba(0,212,170,0.2); }
+        .result-card:nth-child(2) { animation-delay: 0.1s; }
+        .result-card:nth-child(3) { animation-delay: 0.15s; }
+
+        .result-card:hover {
+            background: rgba(255,255,255,0.05);
+            transform: translateX(4px);
+        }
+
+        .result-rank {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Syne', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .result-card:nth-child(1) .result-rank { background: rgba(0,212,170,0.15); color: var(--accent); }
+        .result-card:nth-child(2) .result-rank { background: rgba(0,144,255,0.15); color: var(--accent2); }
+        .result-card:nth-child(3) .result-rank { background: rgba(255,255,255,0.06); color: var(--muted); }
+
+        .result-info { min-width: 0; }
+
+        .result-name {
+            font-family: 'Syne', sans-serif;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .result-bar-wrap {
+            height: 4px;
+            background: rgba(255,255,255,0.07);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .result-bar {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .result-card:nth-child(1) .result-bar { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+        .result-card:nth-child(2) .result-bar { background: var(--accent2); }
+        .result-card:nth-child(3) .result-bar { background: var(--muted); }
+
+        .result-pct {
+            font-family: 'Syne', sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text);
+            flex-shrink: 0;
+        }
+
+        .result-card:nth-child(1) .result-pct { color: var(--accent); }
+
+        /* Warning */
+        .warning-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255,107,107,0.06);
+            border: 1px solid rgba(255,107,107,0.15);
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-top: 16px;
+            font-size: 12px;
+            color: rgba(255,107,107,0.7);
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--muted);
+            font-size: 14px;
+            display: none;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Loading */
+        .loading-dots {
+            display: none;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 0;
+        }
+
+        .loading-dots span {
+            width: 6px;
+            height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: dot 1.2s ease-in-out infinite;
+        }
+
+        .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes dot {
+            0%,80%,100% { transform:scale(0.6); opacity:0.3; }
+            40% { transform:scale(1); opacity:1; }
+        }
+
+        @media (max-width: 600px) {
+            .stats { gap: 24px; }
+            .card { padding: 20px; }
+            .result-card { grid-template-columns: auto 1fr auto; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <div class="wrapper">
+        <header>
+            <div class="badge">AI-Powered Diagnostics</div>
+            <h1>Symptom <span>Intelligence</span></h1>
+            <p class="subtitle">Select your symptoms and our trained ML model will predict the most likely conditions with confidence scores.</p>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-num">133</div>
+                    <div class="stat-label">Symptoms</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-num">41</div>
+                    <div class="stat-label">Diseases</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-num">97.6%</div>
+                    <div class="stat-label">Accuracy</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Select Symptoms</span>
+                <span class="selected-badge" id="selectedBadge">0 selected</span>
+            </div>
+
+            <div class="search-wrap">
+                <span class="search-icon">⌕</span>
+                <input type="text" class="search-input" id="searchBox" placeholder="Search symptoms..." oninput="filterSymptoms()">
+            </div>
+
+            <div class="symptoms-scroll">
+                <div class="symptoms-grid" id="symptomsGrid">
+                    {% for symptom in symptoms %}
+                    <div class="symptom-item" data-symptom="{{ symptom }}">
+                        <input type="checkbox" id="{{ symptom }}" value="{{ symptom }}">
+                        <label for="{{ symptom }}">{{ symptom.replace('_', ' ') }}</label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="btn-wrap">
+                <button class="predict-btn" onclick="predict()" id="predictBtn">
+                    Analyse Symptoms →
+                </button>
+            </div>
+
+            <div class="loading-dots" id="loadingDots">
+                <span></span><span></span><span></span>
+            </div>
+
+            <div class="results-section" id="resultsSection">
+                <div class="results-header">
+                    <span class="results-title">Top Predictions</span>
+                    <div class="divider"></div>
+                </div>
+                <div class="results-grid" id="resultsList"></div>
+                <div class="warning-bar">
+                    ⚠ For educational purposes only. Always consult a qualified medical professional.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Update selected count
+        document.addEventListener('change', e => {
+            if (e.target.type === 'checkbox') {
+                const count = document.querySelectorAll('input[type="checkbox"]:checked').length;
+                document.getElementById('selectedBadge').textContent = count + ' selected';
+            }
+        });
+
+        function filterSymptoms() {
+            const q = document.getElementById('searchBox').value.toLowerCase().replace(/ /g, '_');
+            document.querySelectorAll('.symptom-item').forEach(item => {
+                item.style.display = item.dataset.symptom.includes(q) ? '' : 'none';
+            });
+        }
+
+        async function predict() {
+            const selected = Array.from(document.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+            if (selected.length === 0) {
+                document.getElementById('searchBox').focus();
+                document.getElementById('searchBox').style.borderColor = 'rgba(255,107,107,0.5)';
+                setTimeout(() => document.getElementById('searchBox').style.borderColor = '', 1500);
+                return;
+            }
+
+            const btn = document.getElementById('predictBtn');
+            const loader = document.getElementById('loadingDots');
+            btn.disabled = true;
+            btn.textContent = 'Analysing...';
+            loader.style.display = 'flex';
+            document.getElementById('resultsSection').style.display = 'none';
+
+            try {
+                const res = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ symptoms: selected })
+                });
+                const data = await res.json();
+                renderResults(data.predictions);
+            } catch(e) {
+                alert('Something went wrong. Please try again.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Analyse Symptoms →';
+                loader.style.display = 'none';
+            }
+        }
+
+        function renderResults(predictions) {
+            const list = document.getElementById('resultsList');
+            list.innerHTML = predictions.map((p, i) => `
+                <div class="result-card">
+                    <div class="result-rank">${i + 1}</div>
+                    <div class="result-info">
+                        <div class="result-name">${p.disease}</div>
+                        <div class="result-bar-wrap">
+                            <div class="result-bar" style="width:0%" data-width="${p.confidence}%"></div>
+                        </div>
+                    </div>
+                    <div class="result-pct">${p.confidence}%</div>
+                </div>
+            `).join('');
+
+            const section = document.getElementById('resultsSection');
+            section.style.display = 'block';
+
+            // Animate bars after render
+            setTimeout(() => {
+                document.querySelectorAll('.result-bar').forEach(bar => {
+                    bar.style.width = bar.dataset.width;
+                });
+            }, 50);
+        }
+    </script>
+</body>
+</html>
+```
